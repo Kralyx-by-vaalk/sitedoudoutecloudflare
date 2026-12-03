@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { accountApi, useAuth } from "./AuthProvider";
 import GoogleButton from "./GoogleButton";
+import Turnstile, { TURNSTILE_SITE_KEY } from "./Turnstile";
 import type { AccountUser } from "@/app/api/account/route";
 
 type Mode = "login" | "signup" | "forgot";
@@ -15,6 +16,8 @@ export default function AuthForm({ onDone, idPrefix = "au", next = "/compte" }: 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [token, setToken] = useState("");
+  const [tsKey, setTsKey] = useState(0);
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: e.target.value });
   const id = (s: string) => `${idPrefix}-${s}`;
 
@@ -27,18 +30,20 @@ export default function AuthForm({ onDone, idPrefix = "au", next = "/compte" }: 
     setError("");
     setNotice("");
     if (mode === "forgot") {
-      await accountApi("forgot", { email: f.email });
-      setNotice("Si un compte existe avec cet e-mail, un lien pour choisir un nouveau mot de passe vient d'être envoyé.");
+      const { ok, data } = await accountApi("forgot", { email: f.email, turnstile: token });
+      if (ok) setNotice("Si un compte existe avec cet e-mail, un lien pour choisir un nouveau mot de passe vient d'être envoyé.");
+      else setError(data.error ?? "Envoi impossible. Réessayez.");
     } else if (mode === "login") {
-      const { ok, data } = await accountApi<{ user?: AccountUser }>("login", { email: f.email, password: f.password });
+      const { ok, data } = await accountApi<{ user?: AccountUser }>("login", { email: f.email, password: f.password, turnstile: token });
       if (ok && data.user) { setUser(data.user); onDone?.("login"); } else setError(data.error ?? "Connexion impossible.");
     } else {
-      const { ok, data } = await accountApi<{ user?: AccountUser; needsConfirm?: boolean }>("signup", f);
+      const { ok, data } = await accountApi<{ user?: AccountUser; needsConfirm?: boolean }>("signup", { ...f, turnstile: token });
       if (ok && data.user) { setUser(data.user); onDone?.("signup"); }
       else if (ok && data.needsConfirm) setNotice("Compte créé ! Un e-mail de confirmation vient de vous être envoyé : cliquez sur le lien pour activer votre compte, puis connectez-vous.");
       else setError(data.error ?? "Création du compte impossible.");
     }
     setBusy(false);
+    setTsKey((k) => k + 1); // le jeton Turnstile ne sert qu'une fois
   };
 
   return (
@@ -72,9 +77,10 @@ export default function AuthForm({ onDone, idPrefix = "au", next = "/compte" }: 
             <input id={id("pwd")} type="password" required minLength={mode === "signup" ? 8 : undefined} className="field" value={f.password} onChange={set("password")} autoComplete={mode === "login" ? "current-password" : "new-password"} />
           </div>
         )}
+        <Turnstile onToken={setToken} resetKey={tsKey} />
         {error && <p role="alert" className="font-bold text-red-700">{error}</p>}
         {notice && <p role="status" className="rounded-2xl border-2 border-dashed border-ink/40 bg-white/70 px-4 py-2 text-sm">{notice}</p>}
-        <button type="submit" disabled={busy} className="btn w-full disabled:cursor-wait">
+        <button type="submit" disabled={busy || (Boolean(TURNSTILE_SITE_KEY) && !token)} className="btn w-full disabled:cursor-wait">
           {busy ? "Patientez…" : mode === "login" ? "Se connecter" : mode === "signup" ? "Créer mon compte" : "Envoyer le lien"}
         </button>
         {mode === "login" && <button type="button" onClick={() => switchMode("forgot")} className="min-h-[44px] text-sm underline underline-offset-2">Mot de passe oublié ?</button>}

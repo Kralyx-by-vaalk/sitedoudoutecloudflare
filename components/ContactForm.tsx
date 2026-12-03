@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { SITE } from "@/lib/site";
+import Turnstile, { TURNSTILE_SITE_KEY } from "./Turnstile";
 
 export default function ContactForm({ initialMessage = "" }: { initialMessage?: string }) {
   const [name, setName] = useState("");
@@ -10,6 +11,8 @@ export default function ContactForm({ initialMessage = "" }: { initialMessage?: 
   const [website, setWebsite] = useState(""); // champ piège : invisible pour les humains
   const [state, setState] = useState<"idle" | "sending" | "sent">("idle");
   const [error, setError] = useState("");
+  const [token, setToken] = useState("");
+  const [tsKey, setTsKey] = useState(0);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -17,7 +20,7 @@ export default function ContactForm({ initialMessage = "" }: { initialMessage?: 
     setState("sending");
     setError("");
     try {
-      const res = await fetch("/api/contact", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name, email, message, website }) });
+      const res = await fetch("/api/contact", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name, email, message, website, turnstile: token }) });
       const data = (await res.json().catch(() => ({}))) as { error?: string };
       if (!res.ok) throw new Error(data.error || "Envoi impossible.");
       setState("sent");
@@ -25,6 +28,7 @@ export default function ContactForm({ initialMessage = "" }: { initialMessage?: 
       setError(err instanceof Error && err.message ? err.message : "Envoi impossible. Réessayez dans un instant.");
       setState("idle");
     }
+    setTsKey((k) => k + 1); // le jeton Turnstile ne sert qu'une fois
   };
 
   if (state === "sent")
@@ -53,12 +57,13 @@ export default function ContactForm({ initialMessage = "" }: { initialMessage?: 
       <div aria-hidden="true" className="absolute -left-[9999px] h-0 w-0 overflow-hidden">
         <label>Ne pas remplir<input tabIndex={-1} autoComplete="off" value={website} onChange={(e) => setWebsite(e.target.value)} /></label>
       </div>
+      <Turnstile onToken={setToken} resetKey={tsKey} />
       {error && (
         <p role="alert" className="rounded-2xl border-2 border-ink bg-butter px-4 py-2 font-bold">
           {error} <a className="underline underline-offset-4" href={`mailto:${SITE.email}`}>{SITE.email}</a>
         </p>
       )}
-      <button type="submit" disabled={state === "sending"} className="btn w-full sm:w-auto">{state === "sending" ? "Envoi…" : "Envoyer"}</button>
+      <button type="submit" disabled={state === "sending" || (Boolean(TURNSTILE_SITE_KEY) && !token)} className="btn w-full sm:w-auto">{state === "sending" ? "Envoi…" : "Envoyer"}</button>
     </form>
   );
 }

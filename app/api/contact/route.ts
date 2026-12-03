@@ -1,12 +1,14 @@
 import { NextResponse } from "next/server";
 import { customerSession } from "@/lib/customer-session";
 import { createRequest } from "@/lib/support";
+import { TURNSTILE_ERROR, verifyTurnstile } from "@/lib/turnstile";
 
 export const runtime = "nodejs";
 
 const txt = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 
-// Anti-spam léger : 5 messages par heure et par adresse IP (mémoire du serveur, suffisant contre les envois en rafale).
+// Anti-spam léger : 5 messages par heure et par adresse IP. ⚠️ Sur Cloudflare, cette mémoire est propre à chaque instance du Worker :
+// ce n'est qu'un garde-fou, la vraie protection est Turnstile (ci-dessous) + les règles de limitation du tableau de bord Cloudflare.
 const hits = new Map<string, number[]>();
 function limited(ip: string) {
   const now = Date.now();
@@ -36,9 +38,11 @@ export async function POST(req: Request) {
   if (!name) return NextResponse.json({ error: "Indiquez votre prénom." }, { status: 400 });
   if (!/^\S+@\S+\.\S+$/.test(email)) return NextResponse.json({ error: "E-mail invalide." }, { status: 400 });
   if (!message) return NextResponse.json({ error: "Écrivez votre message." }, { status: 400 });
-  if (limited((req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() || "?")) {
+  if (limited(req.headers.get("cf-connecting-ip") || (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() || "?")) {
     return NextResponse.json({ error: "Trop de messages envoyés. Réessayez un peu plus tard." }, { status: 429 });
   }
+
+  if (!(await verifyTurnstile(body.turnstile, req))) return NextResponse.json({ error: TURNSTILE_ERROR }, { status: 403 });
 
   const account = await customerSession(); // connecté : le message apparaît aussi dans « Mes demandes » (seulement si l'adresse est celle du compte)
   const own = account && account.email === email.toLowerCase() ? account.userId : undefined;

@@ -4,6 +4,7 @@ import type { User } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
 import { authClient } from "@/lib/supabase-auth";
 import { supabaseConfigured } from "@/lib/supabase";
+import { TURNSTILE_ERROR, verifyTurnstile } from "@/lib/turnstile";
 
 export const runtime = "nodejs";
 
@@ -37,6 +38,8 @@ export async function POST(req: Request) {
   try {
     b = await req.json();
   } catch {}
+  // Anti-robots sur les formulaires publics (connexion, création de compte, mot de passe oublié).
+  if ((b.action === "login" || b.action === "signup" || b.action === "forgot") && !(await verifyTurnstile(b.turnstile, req))) return fail(TURNSTILE_ERROR, 403);
   const origin = req.headers.get("origin") ?? new URL(req.url).origin;
   const sb = await authClient();
 
