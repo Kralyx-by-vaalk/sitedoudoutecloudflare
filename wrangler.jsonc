@@ -19,5 +19,7 @@
       "service": "sitedoudoutecloudflare"
     }
   ],
+  // Conserve les variables saisies dans le dashboard Cloudflare lors des déploiements (sinon wrangler les supprime)
+  "keep_vars": true,
   "observability": { "enabled": true }
 }
