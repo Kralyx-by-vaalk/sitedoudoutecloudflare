@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { isAdmin } from "@/lib/admin-auth";
 import { mailConfigured } from "@/lib/mail";
-import { getTemplates, saveTemplate, sendTestEmail, SupportError } from "@/lib/support";
+import { getTemplates, saveTemplate, sendTestEmail, setAllAdminTo, SupportError } from "@/lib/support";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -26,6 +26,19 @@ export async function PUT(req: Request) {
   const b = (await req.json().catch(() => ({}))) as Record<string, unknown>;
   try {
     return NextResponse.json({ template: await saveTemplate(b.key, b) });
+  } catch (e) {
+    if (e instanceof SupportError) return fail(e.message, e.status);
+    console.error(e);
+    return fail("Impossible d'enregistrer. Réessayez dans un instant.", 500);
+  }
+}
+
+/** { adminTo } : même adresse de réception pour tous les types de demande. */
+export async function PATCH(req: Request) {
+  if (!(await isAdmin())) return fail("Non autorisé.", 401);
+  const b = (await req.json().catch(() => ({}))) as { adminTo?: unknown };
+  try {
+    return NextResponse.json({ templates: await setAllAdminTo(b.adminTo) });
   } catch (e) {
     if (e instanceof SupportError) return fail(e.message, e.status);
     console.error(e);

@@ -167,8 +167,25 @@ export async function adminReply(id: string, body: string, origin: string): Prom
   const { error } = await sb.from("support_messages").insert({ request_id: id, author: "admin", body });
   if (error) throw new Error(error.message);
   if (r.status === "new") await sb.from("support_requests").update({ status: "in_progress" }).eq("id", id);
-  const text = `${body}\n\n—\nDemande ${r.number} · ${KIND_LABEL[r.kind]}${r.orderNumber ? ` · commande ${r.orderNumber}` : ""}\nVous pouvez aussi suivre votre demande dans Mon compte : ${origin}/compte`;
-  const mailed = await mailSafe("réponse → client", { to: r.email, subject: `Re: ${KIND_LABEL[r.kind]} ${r.number}`, text, html: wrap(text) });
+  const link = `${origin}/compte?onglet=demandes&demande=${encodeURIComponent(r.number)}`;
+  const ref = `Demande ${r.number} · ${KIND_LABEL[r.kind]}${r.orderNumber ? ` · commande ${r.orderNumber}` : ""}`;
+  const text = [
+    body, "", "—", ref, "",
+    "IMPORTANT : pour nous répondre, merci de ne pas répondre à cet e-mail.",
+    "Connectez-vous à votre compte client et répondez directement depuis votre demande :",
+    link,
+  ].join("\n");
+  const html = `<div style="font:15px/1.6 system-ui,sans-serif;color:#2b2350">
+<div style="white-space:pre-wrap">${escapeHtml(body)}</div>
+<div style="margin:24px 0 8px;padding:16px 18px;background:#FFF4C2;border:2px solid #3E3560;border-radius:14px">
+<p style="margin:0 0 6px;font-weight:700;font-size:16px">&#9888;&#65039; Pour nous répondre</p>
+<p style="margin:0 0 12px">Merci de <strong>ne pas répondre à cet e-mail</strong> : votre réponse ne nous parviendrait pas. Répondez directement depuis votre <strong>compte client</strong> sur le site, dans « Mes demandes ».</p>
+<a href="${escapeHtml(link)}" style="display:inline-block;padding:10px 20px;background:#3E3560;color:#fff;text-decoration:none;font-weight:700;border-radius:999px">Répondre depuis mon compte</a>
+<p style="margin:12px 0 0;font-size:13px;word-break:break-all">Lien : <a href="${escapeHtml(link)}" style="color:#3E3560">${escapeHtml(link)}</a></p>
+</div>
+<p style="margin:12px 0 0;font-size:13px;color:#6b6585">${escapeHtml(ref)}</p>
+</div>`;
+  const mailed = await mailSafe("réponse → client", { to: r.email, subject: `Re: ${KIND_LABEL[r.kind]} ${r.number}`, text, html });
   return { request: (await getRequest(id))!, mailed };
 }
 
@@ -200,6 +217,21 @@ export async function saveTemplate(key: unknown, v: unknown): Promise<EmailTempl
   });
   if (error) throw new Error(error.message);
   return (await getTemplates())[key];
+}
+
+/** Applique la même adresse de réception à tous les types de demande d'un coup (vide = revenir à l'adresse par défaut du serveur). Les textes restent intacts. */
+export async function setAllAdminTo(to: unknown): Promise<Record<Kind, EmailTemplate>> {
+  const raw = typeof to === "string" ? to.trim() : "";
+  if (raw && validEmails(raw).length === 0) throw new SupportError("Adresse e-mail invalide.");
+  const adminTo = cleanEmails(raw);
+  const current = await getTemplates();
+  const now = new Date().toISOString();
+  const rows = (Object.keys(current) as Kind[]).map((k) => ({
+    key: k, admin_to: adminTo, notify_admin: current[k].notifyAdmin, send_customer: current[k].sendCustomer, subject: current[k].subject, body: current[k].body, updated_at: now,
+  }));
+  const { error } = await adminClient().from("email_templates").upsert(rows);
+  if (error) throw new Error(error.message);
+  return getTemplates();
 }
 
 /** Envoie à `to` un exemple de la confirmation client de ce type (pour vérifier le SMTP et le rendu). */

@@ -28,6 +28,18 @@ export function useAccountData(enabled: boolean) {
     if (enabled) void load();
   }, [enabled, load]);
 
+  // Mise à jour discrète (sans écran de chargement) : toutes les 45 s et au retour sur l'onglet, pour voir une réponse ou un changement de statut sans recharger.
+  useEffect(() => {
+    if (!enabled) return;
+    const tick = () => document.visibilityState === "visible" && void load();
+    const id = setInterval(tick, 45_000);
+    document.addEventListener("visibilitychange", tick);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener("visibilitychange", tick);
+    };
+  }, [enabled, load]);
+
   return { orders, setOrders, requests, setRequests, err, load };
 }
 export type AccountData = ReturnType<typeof useAccountData>;

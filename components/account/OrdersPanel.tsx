@@ -44,7 +44,7 @@ function Timeline({ o }: { o: CustomerOrder }) {
   );
 }
 
-function Detail({ o, data, onBack }: { o: CustomerOrder; data: AccountData; onBack: () => void }) {
+function Detail({ o, data, onBack, onGoRequests }: { o: CustomerOrder; data: AccountData; onBack: () => void; onGoRequests: () => void }) {
   const cart = useCart();
   const [form, setForm] = useState<Kind | null>(null);
   const [busy, setBusy] = useState(false);
@@ -153,7 +153,7 @@ function Detail({ o, data, onBack }: { o: CustomerOrder; data: AccountData; onBa
         </ul>
         {o.requests.length > 0 && (
           <div className="border-t-2 border-ink/10 pt-3">
-            <p className="mb-1 font-bold">Demandes sur cette commande</p>
+            <p className="mb-1 flex flex-wrap items-center justify-between gap-2 font-bold">Demandes sur cette commande <button type="button" className="text-sm underline underline-offset-4" onClick={onGoRequests}>Voir mes demandes →</button></p>
             <ul className="space-y-1">{o.requests.map((r) => <li key={r.id} className="flex flex-wrap items-center gap-2 text-sm"><span className="font-bold">{r.number}</span><span>{KIND_LABEL[r.kind as Kind] ?? r.kind}</span><Pill cls={REQ_PILL[r.status as ReqStatus] ?? "bg-white"}>{STATUS_CLIENT[r.status as ReqStatus] ?? r.status}</Pill></li>)}</ul>
           </div>
         )}
@@ -164,7 +164,7 @@ function Detail({ o, data, onBack }: { o: CustomerOrder; data: AccountData; onBa
   );
 }
 
-export default function OrdersPanel({ data, openId, onOpen }: { data: AccountData; openId: string | null; onOpen: (id: string | null) => void }) {
+export default function OrdersPanel({ data, openId, onOpen, onGoRequests }: { data: AccountData; openId: string | null; onOpen: (id: string | null) => void; onGoRequests: () => void }) {
   const { orders, err } = data;
   if (!orders) {
     return err ? (
@@ -174,7 +174,7 @@ export default function OrdersPanel({ data, openId, onOpen }: { data: AccountDat
     );
   }
   const open = orders.find((o) => o.id === openId);
-  if (open) return <Detail o={open} data={data} onBack={() => onOpen(null)} />;
+  if (open) return <Detail o={open} data={data} onBack={() => onOpen(null)} onGoRequests={onGoRequests} />;
 
   if (orders.length === 0)
     return (
@@ -195,6 +195,7 @@ export default function OrdersPanel({ data, openId, onOpen }: { data: AccountDat
               <span className="block truncate text-ink-soft">{summary(o)}</span>
               <span className="block text-sm text-ink-soft">{dateFr(o.createdAt)}</span>
             </span>
+            {o.requests.some((r) => r.status === "new" || r.status === "in_progress") && <span className="text-sm font-bold" title="Une demande est en cours sur cette commande">💬 demande en cours</span>}
             <Pill cls={ORDER_LABEL[o.status].pill}>{ORDER_LABEL[o.status].label}</Pill>
             <span className="w-24 text-right text-lg font-bold">{euro(o.total)}</span>
           </button>

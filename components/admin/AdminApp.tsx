@@ -73,7 +73,9 @@ export default function AdminApp({ initial, shipping, settings, booklet }: { ini
   const [draft, setDraft] = useState<Draft | null>(null);
   const [q, setQ] = useState("");
   const [col, setCol] = useState<Collection | "all">("all");
-  const [tab, setTab] = useState<Tab>("accueil");
+  const [tab, setTabRaw] = useState<Tab>("accueil");
+  const [seen, setSeen] = useState<Tab[]>([]);
+  const setTab = (t: Tab) => { setTabRaw(t); setSeen((s) => (s.includes(t) ? s : [...s, t])); };
   const store = useOrders();
   const reqStore = useRequests();
   const newRequests = useMemo(() => reqStore.requests?.filter((r) => r.status === "new").length ?? 0, [reqStore.requests]);
@@ -348,9 +350,10 @@ export default function AdminApp({ initial, shipping, settings, booklet }: { ini
       {tab === "clients" && <CustomersAdmin orders={store.orders} say={say} onOpenOrder={(id) => goOrders("all", id)} />}
 
       {tab === "demandes" && <RequestsAdmin store={reqStore} onOpenOrder={(id) => goOrders("all", id)} say={say} />}
-      {tab === "emails" && <EmailsAdmin say={say} />}
+      {/* E-mails et Encaissements restent en mémoire une fois ouverts : on y revient sans rechargement. */}
+      {seen.includes("emails") && <div hidden={tab !== "emails"}><EmailsAdmin say={say} /></div>}
 
-      {tab === "stripe" && <StripeAdmin onOpenOrder={(id) => goOrders("all", id)} />}
+      {seen.includes("stripe") && <div hidden={tab !== "stripe"}><StripeAdmin onOpenOrder={(id) => goOrders("all", id)} /></div>}
 
       {tab === "accueil" || tab === "commandes" || tab === "clients" || tab === "stripe" || tab === "demandes" || tab === "emails" ? null : tab === "reglages" ? (
         <SettingsAdmin initial={settings} />

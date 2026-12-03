@@ -15,6 +15,8 @@ function Editor({ kind, t, fallbackTo, mailOk, onSaved, say }: { kind: Kind; t: 
   const [open, setOpen] = useState(false);
   const body = useRef<HTMLTextAreaElement>(null);
   const dirty = JSON.stringify(f) !== JSON.stringify(t);
+  // L'adresse a pu être changée pour tous les types d'un coup : on la reprend ici.
+  useEffect(() => { setF((cur) => (cur.adminTo === t.adminTo ? cur : { ...cur, adminTo: t.adminTo })); }, [t.adminTo]);
 
   const insert = (v: string) => {
     const el = body.current;
@@ -90,6 +92,36 @@ function Editor({ kind, t, fallbackTo, mailOk, onSaved, say }: { kind: Kind; t: 
 }
 
 /** Onglet « E-mails » : pour chaque type de demande, où elle arrive et quel message automatique le client reçoit. */
+function DefaultAddress({ current, fallbackTo, onApplied, say }: { current: string; fallbackTo: string; onApplied: (t: Record<Kind, EmailTemplate>) => void; say: (ok: boolean, t: string) => void }) {
+  const [v, setV] = useState(current);
+  const [busy, setBusy] = useState(false);
+  const apply = async () => {
+    if (v.trim() && !window.confirm(`Recevoir TOUTES les demandes (${KINDS.length} types) sur « ${v.trim()} » ? Les adresses choisies une par une seront remplacées.`)) return;
+    setBusy(true);
+    try {
+      const r = await fetch("/api/admin/emails", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ adminTo: v }) });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.error ?? "Une erreur est survenue.");
+      onApplied(d.templates);
+      setV(d.templates[KINDS[0]].adminTo);
+      say(true, v.trim() ? "Adresse appliquée à tous les types ✓" : "Retour à l'adresse par défaut du serveur ✓");
+    } catch (e) { say(false, (e as Error).message); }
+    setBusy(false);
+  };
+  return (
+    <Card title="Adresse de réception pour tout" hint="Une seule adresse pour recevoir toutes les demandes, sans les régler une par une.">
+      <div className="flex flex-wrap items-end gap-3">
+        <div className="min-w-0 flex-1 basis-64">
+          <label htmlFor="all-to" className="mb-1 block font-bold">Adresse(s) e-mail</label>
+          <input id="all-to" type="text" inputMode="email" className="field" value={v} onChange={(e) => setV(e.target.value)} placeholder={fallbackTo || "vous@exemple.fr"} />
+        </div>
+        <button type="button" className="btn btn-mint !min-h-[44px]" disabled={busy} aria-busy={busy} onClick={() => void apply()}>{busy ? "Application…" : "Appliquer à tous"}</button>
+      </div>
+      <p className="mt-2 text-sm text-ink-soft">Plusieurs adresses : séparez-les par une virgule. Champ vide + « Appliquer à tous » = retour à l&rsquo;adresse du serveur{fallbackTo ? ` (${fallbackTo})` : ""}. Vous pouvez ensuite changer un type en particulier dans sa carte ci-dessous.</p>
+    </Card>
+  );
+}
+
 export default function EmailsAdmin({ say }: { say: (ok: boolean, t: string) => void }) {
   const [d, setD] = useState<Data | null>(null);
   const [err, setErr] = useState("");
@@ -111,6 +143,7 @@ export default function EmailsAdmin({ say }: { say: (ok: boolean, t: string) => 
         {d.mailConfigured ? `Envoi d'e-mails actif. Adresse par défaut pour recevoir les demandes : ${d.fallbackTo || "non définie"}.` : "L'envoi d'e-mails n'est pas encore configuré (SMTP_HOST, SMTP_USER et SMTP_PASS dans Vercel). Les demandes restent visibles dans l'onglet Demandes, mais aucun e-mail ne part."}
       </p>
       <p className="text-ink-soft">Choisissez, pour chaque type de demande, l&rsquo;adresse qui la reçoit et le message de confirmation envoyé automatiquement au client.</p>
+      <DefaultAddress current={d.templates[KINDS[0]].adminTo} fallbackTo={d.fallbackTo} onApplied={(templates) => setD((cur) => (cur ? { ...cur, templates } : cur))} say={say} />
       {KINDS.map((k) => (
         <Editor key={k} kind={k} t={d.templates[k]} fallbackTo={d.fallbackTo} mailOk={d.mailConfigured} onSaved={(t) => setD((cur) => (cur ? { ...cur, templates: { ...cur.templates, [k]: t } } : cur))} say={say} />
       ))}

@@ -83,7 +83,7 @@ export default function Header() {
               aria-label={user ? `Mon compte (${user.prenom || user.email})` : "Se connecter ou créer un compte"}
             >
               <Person />
-              {user && <span className="absolute -right-0.5 -top-0.5 h-4 w-4 rounded-full border-2 border-ink bg-[#9DE49A]" aria-hidden="true" />}
+              {user && <span className="absolute -right-1 -top-1 z-10 h-4 w-4 rounded-full border-2 border-ink bg-[#9DE49A]" aria-hidden="true" />}
             </Link>
           )}
           <button
