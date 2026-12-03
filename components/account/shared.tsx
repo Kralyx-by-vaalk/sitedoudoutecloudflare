@@ -35,12 +35,15 @@ export function Modal({ title, onClose, children, busy }: { title: ReactNode; on
   }, [onClose, busy]);
   return (
     <div className="fixed inset-0 z-[80] flex items-end justify-center bg-ink/50 p-0 sm:items-center sm:p-4" onClick={() => !busy && onClose()}>
-      <div role="dialog" aria-modal="true" className="sticker max-h-[94vh] w-full max-w-xl overflow-y-auto rounded-t-[28px] bg-white p-5 sm:rounded-[28px] sm:p-6" onClick={(e) => e.stopPropagation()}>
-        <div className="mb-4 flex items-start justify-between gap-3">
-          <h2 className="text-2xl font-bold">{title}</h2>
-          <button type="button" className="-mr-2 -mt-1 min-h-[44px] min-w-[44px] text-xl font-bold" onClick={onClose} disabled={busy} aria-label="Fermer">✕</button>
+      {/* Le cadre (trait) est sur l'enveloppe fixe ; seul l'intérieur défile : le contenu ne passe plus sous le trait. */}
+      <div role="dialog" aria-modal="true" className="sticker flex max-h-[94vh] w-full max-w-xl flex-col overflow-hidden rounded-t-[28px] bg-white sm:rounded-[28px]" onClick={(e) => e.stopPropagation()}>
+        <div className="overflow-y-auto overscroll-contain p-5 sm:p-6">
+          <div className="mb-4 flex items-start justify-between gap-3">
+            <h2 className="text-2xl font-bold">{title}</h2>
+            <button type="button" className="-mr-2 -mt-1 min-h-[44px] min-w-[44px] text-xl font-bold" onClick={onClose} disabled={busy} aria-label="Fermer">✕</button>
+          </div>
+          {children}
         </div>
-        {children}
       </div>
     </div>
   );

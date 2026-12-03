@@ -73,11 +73,11 @@ function Detail({ o, data, onBack, onGoRequests }: { o: CustomerOrder; data: Acc
     setBusy(false);
   };
 
-  const actions: { kind: Kind; label: string; show: boolean }[] = [
-    { kind: "retractation", label: "Me rétracter / retourner", show: o.can.withdraw },
-    { kind: "remboursement", label: "Demander un remboursement", show: o.can.refund },
-    { kind: "livraison", label: "Problème de livraison", show: o.can.delivery },
-    { kind: "garantie", label: "Garantie légale", show: o.can.warranty },
+  const actions: { kind: Kind; label: string; show: boolean; why: string }[] = [
+    { kind: "retractation", label: "Me rétracter / retourner", show: o.can.withdraw, why: "Non disponible pour cette commande" },
+    { kind: "remboursement", label: "Demander un remboursement", show: o.can.refund, why: "Non disponible pour cette commande" },
+    { kind: "livraison", label: "Problème de livraison", show: o.can.delivery, why: "Non disponible pour cette commande" },
+    { kind: "garantie", label: "Garantie légale", show: o.can.warranty, why: "Non disponible pour cette commande" },
   ];
 
   return (
@@ -143,7 +143,7 @@ function Detail({ o, data, onBack, onGoRequests }: { o: CustomerOrder; data: Acc
       <section className="sticker blob-c space-y-3 bg-butter p-5 md:p-6">
         <h3 className="text-xl font-bold">Un souci avec cette commande ?</h3>
         <div className="flex flex-wrap gap-2">
-          {actions.filter((a) => a.show).map((a) => <button key={a.kind} type="button" className="btn btn-soft !min-h-[44px] !px-4 !text-sm" onClick={() => setForm(a.kind)}>{a.label}</button>)}
+          {actions.map((a) => <button key={a.kind} type="button" disabled={!a.show} title={a.show ? undefined : a.why} className="btn btn-soft !min-h-[44px] !px-4 !text-sm disabled:cursor-not-allowed disabled:opacity-45" onClick={() => setForm(a.kind)}>{a.label}</button>)}
           <button type="button" className="btn btn-soft !min-h-[44px] !px-4 !text-sm" onClick={() => setForm("contact")}>Poser une question</button>
         </div>
         <ul className="space-y-1 text-sm text-ink-soft">
