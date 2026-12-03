@@ -20,7 +20,7 @@ export async function POST(req: Request) {
   const stripe = new Stripe(key);
   let event: Stripe.Event;
   try {
-    event = await stripe.webhooks.constructEventAsync(await req.text(), sig, secret, undefined, Stripe.createSubtleCryptoProvider()); // corps brut obligatoire pour vérifier la signature
+    event = stripe.webhooks.constructEvent(await req.text(), sig, secret); // corps brut obligatoire pour vérifier la signature
   } catch {
     return NextResponse.json({ error: "Signature invalide." }, { status: 400 });
   }
