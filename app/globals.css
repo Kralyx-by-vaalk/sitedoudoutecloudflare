@@ -1,0 +1,195 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --ink: #3e3560;
+  --c-sky: #D0DEFF;
+  --c-rose: #F9CFE0;
+  --c-mint: #C9F0C4;
+  --c-butter: #ffedb3;
+  --c-lavender: #E0D8FA;
+  --c-peach: #FFD5B8;
+  --c-page: #eef5ff;
+}
+
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body {
+  background: var(--c-page);
+  color: var(--ink);
+  font-family: var(--font-body), system-ui, sans-serif;
+  font-size: 1.0625rem;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+  /* Jamais de défilement horizontal parasite (clip, et non hidden : le header collant continue de fonctionner) */
+  overflow-x: clip;
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+}
+h1, h2, h3 { font-family: var(--font-display), ui-rounded, system-ui, sans-serif; line-height: 1.12; letter-spacing: -0.01em; }
+
+/* Tactile : pas de délai de 300 ms, pas de zoom sur double-tap, retour visuel discret */
+a, button, summary, label, select, input[type="checkbox"], input[type="radio"] { touch-action: manipulation; }
+a, button { -webkit-tap-highlight-color: rgba(62, 53, 96, .1); }
+
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; border-radius: 10px; }
+
+/* Défilement horizontal des rangées de pastilles : sans barre visible */
+.no-scrollbar { scrollbar-width: none; -ms-overflow-style: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+
+@layer components {
+  /* Contours « dessinés à la main ». Le filtre SVG qui tremble le trait est très coûteux : on ne l'applique
+     que sur grand écran avec souris. Sur mobile, le trait reste net (et le défilement reste fluide). */
+  .sticker { position: relative; box-shadow: 4px 4px 0 var(--ink); }
+  .sticker::before, .btn::before, .chip::before {
+    content: ""; position: absolute; inset: 0; border: 2.5px solid var(--ink); border-radius: inherit;
+    pointer-events: none; z-index: 2;
+  }
+  @media (hover: hover) and (pointer: fine) and (min-width: 1024px) {
+    .sticker::before, .btn::before, .chip::before { filter: url(#wobble); }
+  }
+  .blob-a { border-radius: 58% 42% 55% 45% / 48% 56% 44% 52%; }
+  .blob-b { border-radius: 42% 58% 46% 54% / 55% 44% 56% 45%; }
+  .blob-c { border-radius: 30px 46px 34px 50px / 46px 32px 50px 36px; }
+  .btn {
+    position: relative; display: inline-flex; align-items: center; justify-content: center; gap: .5rem;
+    min-height: 52px; padding: .6rem 1.75rem; font-family: var(--font-display), system-ui, sans-serif;
+    font-weight: 700; font-size: 1.15rem; color: var(--ink); background: #F7A8C6; border-radius: 999px;
+    box-shadow: 4px 4px 0 var(--ink); cursor: pointer; text-decoration: none;
+    transition: transform .2s ease-out, box-shadow .2s ease-out;
+  }
+  .btn:active { transform: translate(4px, 4px) scale(.97); box-shadow: 0 0 0 var(--ink); }
+  /* Boutons désactivés / en cours : on voit tout de suite que « ça travaille » */
+  .btn:disabled, .chip:disabled { opacity: .55; cursor: not-allowed; box-shadow: 2px 2px 0 var(--ink); }
+  .btn[aria-busy="true"] { opacity: 1; cursor: progress; }
+  .btn[aria-busy="true"]::after, .spinner {
+    content: ""; display: inline-block; flex: none; width: 1em; height: 1em; border-radius: 50%;
+    border: .18em solid currentColor; border-right-color: transparent; animation: spin .7s linear infinite;
+  }
+  .btn[aria-busy="true"]::after { order: -1; }
+  /* Élément en cours de mise à jour : légèrement estompé, pas cliquable */
+  .is-pending { opacity: .65; pointer-events: none; transition: opacity .15s ease; }
+  .btn-soft { background: #fff; }
+  .btn-mint { background: #9DE49A; }
+  .chip {
+    position: relative; min-height: 44px; padding: .4rem 1.1rem; border-radius: 999px; background: #fff;
+    font-weight: 700; cursor: pointer; transition: transform .2s ease-out, background .2s ease, color .2s ease;
+  }
+  .chip:active { transform: scale(.95); }
+  .chip[aria-pressed="true"] { background: var(--ink); color: #fff; transform: scale(1.04); }
+  .field {
+    width: 100%; min-height: 48px; padding: .6rem 1rem; background: #fff; color: var(--ink);
+    border: 2.5px solid var(--ink); border-radius: 18px; font: inherit;
+  }
+  /* Effets « au survol » : uniquement là où il y a vraiment un survol (pas de survol collé après un tap) */
+  @media (hover: hover) and (pointer: fine) {
+    .btn { transition: transform .35s cubic-bezier(.34, 1.56, .64, 1), box-shadow .2s ease; }
+    .btn:hover { transform: translate(2px, 2px) rotate(-1.5deg) scale(1.03); box-shadow: 2px 2px 0 var(--ink); }
+    .btn:active { transform: translate(4px, 4px) scale(.97); box-shadow: 0 0 0 var(--ink); }
+    .chip { transition: transform .35s cubic-bezier(.34, 1.56, .64, 1), background .2s ease, color .2s ease; }
+    .chip:hover { transform: translateY(-3px) rotate(-2deg); }
+    .chip[aria-pressed="true"] { transform: scale(1.04); }
+    .card-lift:hover { transform: translate3d(0, -6px, 0); }
+    .group:hover .art-main { transform: rotate(9deg) scale(1.1); }
+    .group:hover .art-spark { transform: scale(1.35) rotate(25deg); }
+    .mascot:hover { scale: 1.08; }
+  }
+  .card-lift { transition: transform .3s ease-out; }
+  .art-main, .art-spark { transition: transform .6s cubic-bezier(.34, 1.56, .64, 1); }
+  .mascot { transition: scale .25s ease-out; }
+}
+
+/* Grain de papier : décor de bureau uniquement. Une couche plein écran en mix-blend-mode force le
+   navigateur à tout recomposer à chaque image du défilement, ce qui fait ramer les mobiles. */
+@media (hover: hover) and (pointer: fine) and (min-width: 1024px) {
+  body::after {
+    content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 60; opacity: .05;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .25 0 0 0 0 .2 0 0 0 0 .4 0 0 0 .9 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  }
+}
+
+/* ---------- Animations : uniquement transform / opacity, jouées par le processeur graphique ---------- */
+@keyframes marquee { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(-50%, 0, 0); } }
+@keyframes blink { 0%, 92%, 100% { transform: scaleY(1); } 96% { transform: scaleY(.1); } }
+@keyframes twinkle { 0%, 100% { opacity: .4; transform: scale(.85) rotate(0); } 50% { opacity: 1; transform: scale(1.15) rotate(15deg); } }
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes spin-slow { to { transform: rotate(360deg); } }
+@keyframes page-in { from { opacity: 0; } }
+@keyframes fade { from { opacity: 0; } }
+@keyframes rise { from { opacity: 0; transform: translate3d(0, 14px, 0); } }
+@keyframes pop { from { opacity: 0; transform: scale(.88) rotate(-6deg); } }
+@keyframes float {
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(calc(var(--r, 6deg) * -1)); }
+  50% { transform: translate3d(0, -14px, 0) rotate(var(--r, 6deg)); }
+}
+@keyframes drift-r { from { transform: translate3d(-30vw, 0, 0); } to { transform: translate3d(115vw, 0, 0); } }
+@keyframes drift-l { from { transform: translate3d(120vw, 0, 0); } to { transform: translate3d(-30vw, 0, 0); } }
+@keyframes mascot-happy { 0%, 100% { transform: translate3d(0, 0, 0); } 50% { transform: translate3d(0, -9px, 0); } }
+@keyframes mascot-party { 0%, 100% { transform: translate3d(0, 0, 0) rotate(-3deg); } 50% { transform: translate3d(0, -16px, 0) rotate(3deg); } }
+@keyframes mascot-oops { 0%, 100% { transform: rotate(-4deg); } 50% { transform: rotate(4deg); } }
+@keyframes mascot-sleep { 0%, 100% { transform: translate3d(0, 0, 0); } 50% { transform: translate3d(0, -3px, 0); } }
+
+.marquee-track { display: flex; width: max-content; will-change: transform; animation: marquee var(--dur, 40s) linear infinite; }
+.marquee:hover .marquee-track { animation-play-state: paused; }
+.blink { animation: blink 5s infinite; transform-box: fill-box; transform-origin: center; }
+.twinkle { animation: twinkle 3.2s ease-in-out infinite; animation-delay: var(--delay, 0s); }
+.sun-spin { animation: spin-slow 60s linear infinite; }
+
+/* Entrées « une seule fois » (le fill-mode backwards ne laisse aucun transform une fois l'animation finie) */
+.page-in { animation: page-in .22s ease-out backwards; }
+.fade-in { animation: fade .2s ease-out backwards; }
+.rise { animation: rise .55s cubic-bezier(.2, .8, .2, 1) backwards; animation-delay: var(--d, 0s); }
+.pop-in { animation: pop .55s cubic-bezier(.34, 1.4, .64, 1) backwards; animation-delay: var(--d, 0s); }
+
+/* Décors animés de l'accueil et mascotte */
+.float { animation: float var(--dur, 5s) ease-in-out infinite; }
+.drift-r { animation: drift-r var(--dur, 110s) linear infinite; }
+.drift-l { animation: drift-l var(--dur, 85s) linear infinite; }
+.mascot-happy { animation: mascot-happy 4.5s ease-in-out infinite; }
+.mascot-party { animation: mascot-party .9s ease-in-out infinite; }
+.mascot-oops { animation: mascot-oops 4.5s ease-in-out infinite; }
+.mascot-sleep { animation: mascot-sleep 3s ease-in-out infinite; }
+
+/* Apparition au défilement (voir components/Reveal.tsx) */
+.reveal { opacity: 0; transform: translate3d(0, 18px, 0); transition: opacity .5s ease-out, transform .5s cubic-bezier(.2, .8, .2, 1); transition-delay: var(--d, 0s); }
+.reveal-pop { transform: translate3d(0, 10px, 0) scale(.93); }
+.reveal.is-in { opacity: 1; transform: none; }
+
+/* Mobile et tablette : on garde le strict nécessaire en mouvement perpétuel */
+@media (max-width: 1023px) {
+  .blink, .sun-spin, .twinkle { animation: none; }
+  .reveal { transition-delay: calc(var(--d, 0s) * .5); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .marquee-track, .blink, .twinkle, .sun-spin, .float, .drift-r, .drift-l,
+  .mascot-happy, .mascot-party, .mascot-oops, .mascot-sleep,
+  .page-in, .fade-in, .rise, .pop-in { animation: none !important; }
+  .reveal { opacity: 1; transform: none; transition: none; }
+  .btn, .chip, .art-main, .art-spark, .card-lift, .mascot { transition: none !important; }
+}
+
+/* La barre « Ajouter au panier » collée en bas (mobile) pousse le bouton « remonter » vers le haut */
+@media (max-width: 767px) {
+  body[data-cta] .back-to-top { bottom: 6.25rem; }
+}
+
+/* ---------- Espace de gestion : même palette que la boutique, mais plus posé (traits fins, pas d'ombres décalées, pas de rebond) ---------- */
+.admin-calm .sticker { box-shadow: 0 1px 2px rgba(62, 53, 96, .08); }
+.admin-calm .sticker::before, .admin-calm .btn::before, .admin-calm .chip::before { border-width: 1.5px; border-color: rgba(62, 53, 96, .22); filter: none !important; }
+.admin-calm .btn { box-shadow: none; min-height: 44px; padding: .5rem 1.25rem; font-size: 1rem; }
+.admin-calm .btn::before { border-color: var(--ink); }
+.admin-calm .btn:hover, .admin-calm .btn:active { transform: none; box-shadow: none; filter: brightness(.97); }
+.admin-calm .btn:active { transform: scale(.98); }
+.admin-calm .chip:hover { transform: none; }
+.admin-calm .chip[aria-pressed="true"] { transform: none; }
+.admin-calm .field { border-width: 1.5px; border-color: rgba(62, 53, 96, .3); border-radius: 14px; }
+.admin-calm .field:focus { border-color: var(--ink); }
+.admin-calm .blob-c, .admin-calm .blob-a, .admin-calm .blob-b { border-radius: 20px; }
+
+/* Impression (reçu de commande) : on ne garde que le contenu. */
+@media print {
+  header, footer, nav, .no-print { display: none !important; }
+  body { background: #fff !important; }
+}
