@@ -1,7 +1,7 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  // ⚠️ DOIT être identique au nom du Worker dans le dashboard Cloudflare (ici « univerdeden »)
-  "name": "univerdeden",
+  // ⚠️ DOIT être identique au nom du Worker dans le dashboard Cloudflare (ici « sitedoudoutecloudflare »)
+  "name": "sitedoudoutecloudflare",
   "main": ".open-next/worker.js",
   "compatibility_date": "2025-09-01",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
@@ -16,7 +16,7 @@
     {
       "binding": "WORKER_SELF_REFERENCE",
       // même nom que "name" ci-dessus : le Worker se référence lui-même
-      "service": "univerdeden"
+      "service": "sitedoudoutecloudflare"
     }
   ],
   "observability": { "enabled": true }
